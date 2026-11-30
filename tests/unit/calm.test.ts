@@ -51,7 +51,7 @@ describe('doorHold', () => {
     const { doorHold } = await import('../../src/scenes/walk/calm');
     const { STOPS } = await import('../../src/scenes/walk/path');
     const fab = STOPS.find((s) => s.id === 'fabrication')!, rec = STOPS.find((s) => s.id === 'recreation')!;
-    const none = () => false, all = () => true;
+    const all = () => true;
     // Reading the bay with the break room unbuilt: no hold, they are still reading.
     expect(doorHold(fab.t, (id) => id === 'fabrication')).toBeNull();
     // Walking out of the bay toward an unbuilt break room: held, before its doorway.
@@ -61,7 +61,7 @@ describe('doorHold', () => {
     // Built: walk on.
     expect(doorHold(leaving, all)).toBeNull();
     // Every transit between two rooms is covered, whichever room is missing.
-    for (let i = 1; i < STOPS.length; i++) expect(doorHold((STOPS[i - 1].hold[1] + STOPS[i].enter) / 2, none)).toBe(STOPS[i].id);
+    for (let i = 1; i < STOPS.length; i++) expect(doorHold((STOPS[i - 1].hold[1] + STOPS[i].enter) / 2, (id) => id !== STOPS[i].id)).toBe(STOPS[i].id);
   });
 });
 
@@ -77,8 +77,10 @@ describe('doorHold walking back', () => {
     // Walking back toward its doorway: held before credentials comes into view.
     const back = (cred.hold[1] + cont.enter) / 2;
     expect(doorHold(back, ready, -1)).toBe('credentials');
-    // Walking forward through the same stretch is not a reason to wait for the room behind.
-    expect(doorHold(back, ready, 1)).toBeNull();
+    // That stretch already counts as credentials' room, so walking either way through it is held.
+    expect(doorHold(back, ready, 1)).toBe('credentials');
+    // Walking forward out of credentials' hold toward containment, which stands, is not held.
+    expect(doorHold(cred.hold[1] + 0.01, (id) => id !== 'operations', 1)).toBeNull();
   });
 });
 
@@ -90,5 +92,17 @@ describe('roomsOnTheWay', () => {
     expect(roomsOnTheWay(t('booth').t, t('operations').t)).toEqual(['fabrication', 'recreation', 'operations']);
     // The containment report's table sits past the hold, at the file's door: the file has to stand too.
     expect(roomsOnTheWay(t('containment').t, 0.92)).toEqual(['file']);
+  });
+});
+
+describe('doorHold landing inside a room', () => {
+  it('holds a reader who lands inside a room that is not built, as a scrollbar drag or the End key does', async () => {
+    const { doorHold } = await import('../../src/scenes/walk/calm');
+    const { STOPS } = await import('../../src/scenes/walk/path');
+    const rec = STOPS.find((s) => s.id === 'recreation')!;
+    const notRec = (id: string) => id !== 'recreation';
+    expect(doorHold(rec.t, notRec, 1)).toBe('recreation');
+    expect(doorHold(rec.t, notRec, -1)).toBe('recreation');
+    expect(doorHold(rec.t, () => true, 1)).toBeNull();
   });
 });

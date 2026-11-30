@@ -641,9 +641,14 @@ async function startFull(els: WalkElements, tier: Tier, coarse: boolean, probed?
     let waiting = false;
     // A second request while the sign is up waits its turn behind the first, then looks again.
     let queue: Promise<void> = Promise.resolve();
+    // Rooms a wait has already given up on. A machine that cannot build one in 20 s is let through
+    // it from then on: held again on the next scroll, the reader would be stuck at that door for as
+    // long as the build took, twenty seconds at a time.
+    const passed = new Set<StopId>();
+    const standing = (id: StopId) => h.ready(id) || passed.has(id);
     const waitForRooms = (ids: StopId[], then: () => void): void => {
       if (waiting) { void queue.then(() => { if (gen === generation) waitForRooms(ids, then); }); return; }
-      const missing = ids.filter((id) => !h.ready(id));
+      const missing = ids.filter((id) => !standing(id));
       if (!missing.length) { then(); return; }
       let release!: () => void; queue = new Promise<void>((r) => { release = r; });
       waiting = true; els.root.dataset.waitingFor = missing.join(' ');
@@ -652,7 +657,7 @@ async function startFull(els: WalkElements, tier: Tier, coarse: boolean, probed?
       // Cleared as soon as the race settles: readiness usually wins it, and a timer left armed
       // would keep the tab awake for another twenty seconds for nothing.
       let waitTimer: ReturnType<typeof setTimeout> | undefined;
-      const timeout = new Promise<void>((resolve) => { waitTimer = setTimeout(resolve, 20_000); });
+      const timeout = new Promise<void>((resolve) => { waitTimer = setTimeout(() => { for (const id of missing) passed.add(id); resolve(); }, 20_000); });
       void Promise.race([Promise.all(missing.map((id) => h.whenReady(id))), timeout]).then(() => {
         clearTimeout(waitTimer);
         waiting = false; delete els.root.dataset.waitingFor;
@@ -670,7 +675,7 @@ async function startFull(els: WalkElements, tier: Tier, coarse: boolean, probed?
       // room builds is stopped as they leave this one, under the loading sign, until it stands.
       // A jump or walk the page started is never held halfway: it waited for its rooms before it left.
       const dir = t < lastT ? -1 : 1; lastT = t;
-      const next = waiting || sc.flying() ? null : doorHold(t, (id) => h.ready(id), dir);
+      const next = waiting || sc.flying() ? null : doorHold(t, standing, dir);
       if (next) { sc.hold(true); waitForRooms([next], () => sc.hold(false)); }
       // Whether the room the camera is in stands built: what the walk's tests hold it to.
       els.root.toggleAttribute('data-room-built', h.ready(roomAt(t).id));

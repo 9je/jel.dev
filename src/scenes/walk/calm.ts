@@ -1,4 +1,4 @@
-import { STOPS, type StopId } from './path';
+import { STOPS, roomAt, type StopId } from './path';
 
 /**
  * Holding the background build until the camera is standing still.
@@ -39,6 +39,10 @@ export const HOLD_LEAD = 0.004;
  *  they are walking: back (-1) matters after a deep link, which builds the room it opens in and
  *  leaves the ones behind it for later. */
 export function doorHold(t: number, ready: (id: StopId) => boolean, dir: 1 | -1 = 1): StopId | null {
+  // Landed inside a room that is not built: a scrollbar drag, the End key, or a fling past every
+  // doorway between two frames gets there without crossing a door the checks below would see.
+  const here = roomAt(t).id;
+  if (!ready(here)) return here;
   if (dir < 0) {
     // The last stop whose hold has begun at or before t: inside its hold the reader is reading it,
     // past the hold they are in the transit, walking back into it.
@@ -59,7 +63,8 @@ export function doorHold(t: number, ready: (id: StopId) => boolean, dir: 1 | -1 
 export function roomsOnTheWay(from: number, to: number): StopId[] {
   const lo = Math.min(from, to), hi = Math.max(from, to);
   const out = STOPS.filter((s) => s.enter > lo && s.enter <= hi).map((s) => s.id);
-  const end = doorHold(to, () => false);
+  // The room it lands in is in the list when the flight enters it, and built when it starts there.
+  const end = doorHold(to, (id) => id === roomAt(to).id);
   if (end && !out.includes(end)) out.push(end);
   return out;
 }
