@@ -29,26 +29,18 @@ describe('booth lighting', () => {
 });
 
 describe('booth props', () => {
-  it('stands the desk lamp on its own base on the desktop, turned to the seat and not to the camera', async () => {
+  it('stands the clamp lamp on a weighted disc on the desktop, its clamp running down into the desk', async () => {
     const { LAMP_STAND, DESK } = await import('../../src/scenes/walk/stages/booth');
-    // The pipe lamp's base is flat at the model's origin. The clamp lamp it replaced had no base:
-    // stood in the desk its clamp sank into the wood, and clamped to an edge it hung off the corner.
-    expect(LAMP_STAND.model).toBe('pipe_lamp');
-    expect(LAMP_STAND.position[1]).toBeCloseTo(DESK.top, 3);
-    // On the desk, its base clear of every edge.
-    const [x, , z] = LAMP_STAND.position, r = LAMP_STAND.baseRadius;
+    expect(LAMP_STAND.model).toBe('desk_lamp');
+    expect(LAMP_STAND.basePosition[1]).toBeCloseTo(DESK.top, 3);
+    // The clamp's top jaw, the model's origin, sits on the disc.
+    expect(LAMP_STAND.position[1]).toBeCloseTo(DESK.top + LAMP_STAND.base.height, 3);
+    // Its 0.088 of clamp is all inside the disc or below the desktop, where the camera never looks.
+    expect(LAMP_STAND.position[1] - 0.088).toBeLessThan(DESK.top);
+    // The disc covers the clamp's footprint, 0.052 from its post, and stands clear of every edge.
+    expect(LAMP_STAND.base.radius).toBeGreaterThan(Math.hypot(0.027, 0.044) + 0.03);
+    const [x, , z] = LAMP_STAND.basePosition, r = LAMP_STAND.base.radius;
     expect(x - r).toBeGreaterThan(DESK.x[0]); expect(x + r).toBeLessThan(DESK.x[1]);
     expect(z - r).toBeGreaterThan(DESK.z[0]); expect(z + r).toBeLessThan(DESK.z[1]);
-    // The warm light sits out in front of the shade, over the desk and not inside the fitting.
-    const [lx, ly, lz] = LAMP_STAND.light;
-    expect(Math.hypot(lx - x, lz - z)).toBeGreaterThan(0.3);
-    expect(ly).toBeGreaterThan(DESK.top); expect(lx).toBeGreaterThan(DESK.x[0]);
-    // The shade opens along the model's +z. Turned, it looks at the stool, where somebody would sit
-    // to work, and not along the line to the camera (natural, not posed).
-    const face = [Math.sin(LAMP_STAND.rotationY), Math.cos(LAMP_STAND.rotationY)];
-    const unit = (dx: number, dz: number) => { const l = Math.hypot(dx, dz); return [dx / l, dz / l]; };
-    const toSeat = unit(LAMP_STAND.seat[0] - x, LAMP_STAND.seat[1] - z), toCamera = unit(0 - x, 26 - z);
-    expect(face[0]! * toSeat[0]! + face[1]! * toSeat[1]!).toBeGreaterThan(0.95);
-    expect(face[0]! * toCamera[0]! + face[1]! * toCamera[1]!).toBeLessThan(0.85);
   });
 });

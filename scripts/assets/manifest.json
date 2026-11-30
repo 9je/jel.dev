@@ -89,10 +89,6 @@
       "id": "desk_lamp_arm_01",
       "group": "booth"
     },
-    "pipe_lamp": {
-      "id": "industrial_pipe_lamp",
-      "group": "booth"
-    },
     "utility_box": {
       "id": "utility_box_01",
       "group": "booth"
