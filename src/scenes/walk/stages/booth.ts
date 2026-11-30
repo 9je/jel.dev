@@ -14,16 +14,35 @@ import { STAGE_META } from './registry';
 // read sits inside a 3 m cone in front of the door.
 const W = 8, D = 8, H = 4.4, Z0 = 22, Z1 = 30;
 const DOOR_W = 6, DOOR_H = 3.6;
-/** The desk as it stands: its top's height, measured off the model, and its back edge in world x,
- *  the long side away from the drawers. The model's top runs -0.469 to 0.448 in its own z, which the
- *  quarter turn lays along world x. */
-export const DESK = { position: [1.55, 0, 23.9] as const, top: 0.7875, backX: 1.55 + 0.469 };
-/** The desk lamp is a clamp lamp: no base, a C clamp at its foot whose top jaw sits at the model's
- *  origin and opens toward the model's -z, the side the shade reaches. Stood in the middle of the
- *  desk the clamp sank into the top and the arm grew out of the wood. It grips the back edge, turned
- *  as it always stood, which points the jaw in over the desk, so the shade still reaches toward the
- *  stool with its bulb to the camera. Toward the shutter end, to stay left of the stop rail. */
-export const LAMP_CLAMP = { position: [DESK.backX, DESK.top, 23.1] as [number, number, number], rotationY: 2.1 };
+/** The desk as it stands: its top's height, measured off the model, and the top's extent in world
+ *  x and z. The model's top runs -1 to 1 along its own x and -0.469 to 0.448 along its z, which the
+ *  quarter turn lays along world z and x. */
+export const DESK = { position: [1.55, 0, 23.9] as const, top: 0.7875, x: [1.55 - 0.448, 1.55 + 0.469] as const, z: [23.9 - 1, 23.9 + 1] as const };
+const STOOL: [number, number] = [0.62, 23.7];
+/** The desk lamp: Poly Haven's pipe lamp, a cast iron base flat at the model's origin and a shade
+ *  that opens along the model's +z. The arm lamp before it was a clamp lamp with no base, which
+ *  sank into the desk or hung off its corner. It stands at the back of the desk toward the shutter
+ *  end, its shade turned to the stool where somebody would sit to work, not to the camera. */
+const LAMP_AT: [number, number] = [1.8, 23.3];
+const LAMP_TURN = Math.atan2(STOOL[0] - LAMP_AT[0], STOOL[1] - LAMP_AT[1]), LAMP_SCALE = 1.35;
+/** A point in the lamp's own frame, in world space. */
+const fromLamp = (x: number, y: number, z: number): [number, number, number] => [
+  LAMP_AT[0] + LAMP_SCALE * (x * Math.cos(LAMP_TURN) + z * Math.sin(LAMP_TURN)),
+  DESK.top + LAMP_SCALE * y,
+  LAMP_AT[1] + LAMP_SCALE * (-x * Math.sin(LAMP_TURN) + z * Math.cos(LAMP_TURN)),
+];
+export const LAMP_STAND = {
+  model: 'pipe_lamp', seat: STOOL,
+  position: [LAMP_AT[0], DESK.top, LAMP_AT[1]] as [number, number, number],
+  rotationY: LAMP_TURN,
+  /** 0.364 m as modelled read as a toy beside the desk. Scaled it stands about half a metre. */
+  scale: LAMP_SCALE,
+  /** The base's radius as it stands: 0.0915 in the model. */
+  baseRadius: 0.0915 * LAMP_SCALE,
+  /** The warm pool's light: out in front of the shade's mouth and low over the desk, where the pool
+   *  lands. At the bulb it sat inside the lamp and lit the whole fitting from within. */
+  light: fromLamp(0, 0.12, 0.35),
+};
 
 /** The room's placements. Pure, and exported, so the lighting can be checked against the rig's room
  *  budget without standing a scene up. The door's standby lamp and the neon sign's wash are the
@@ -34,7 +53,7 @@ export function boothLights(lamp: PointPlacement, glow: RectPlacement): Placemen
     // Cool ceiling strip washing down the shutter, warm pool at the desk.
     { kind: 'spot', position: [0, H - 0.3, 25.4], target: [0, 0.1, 23.3], color: 0x8fd0e0, intensity: 16, distance: 12, angle: Math.PI / 4.2, penumbra: 0.9, decay: 1.7, shadow: true },
     glow,
-    { kind: 'point', position: [1.68, 1.03, 23.38], color: 0xffc98a, intensity: 2.6, distance: 3.2, decay: 2 },
+    { kind: 'point', position: LAMP_STAND.light, color: 0xffc98a, intensity: 2.6, distance: 3.2, decay: 2 },
     lamp,
   ];
 }
@@ -63,14 +82,12 @@ export function build({ scene, store, anchors, tier, typeface }: StageContext): 
   // Props sit in the right third of frame, clear of the copy that overlays the left half.
   const desk = store.model('desk'); desk.position.set(...DESK.position); desk.rotation.y = -Math.PI / 2; root.add(desk);
   const stool = store.model('stool'); stool.position.set(0.62, 0, 23.7); root.add(stool);
-  const lamp = store.model('desk_lamp'); lamp.position.set(...LAMP_CLAMP.position); lamp.rotation.y = LAMP_CLAMP.rotationY; root.add(lamp);
-  // The lamp is a warm prop beside the light, not a second light. Left on the shared PBR setup its
-  // chrome arm mirrored the warm point back at the camera and the whole armature read as lit from
-  // inside. Dulling the reflection and holding the roughness up puts the glow back in the shade.
+  const lamp = store.model(LAMP_STAND.model); lamp.position.set(...LAMP_STAND.position); lamp.rotation.y = LAMP_STAND.rotationY; lamp.scale.setScalar(LAMP_STAND.scale); root.add(lamp);
+  // The filament glows: the warm point under the shade lights the desk, and the bulb is what it is
+  // seen to come from.
   lamp.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      if (m instanceof THREE.MeshStandardMaterial) { m.envMapIntensity = 0.25; m.roughness = Math.max(m.roughness, 0.5); m.metalness = Math.min(m.metalness, 0.4); }
+    if (o instanceof THREE.Mesh && o.name.endsWith('_bulb') && o.material instanceof THREE.MeshStandardMaterial) {
+      o.material = o.material.clone(); o.material.emissive.set(0xffb060); o.material.emissiveIntensity = 1.2;
     }
   });
   // Bolted to the side wall behind the camera's shoulder. On the front wall it stood in the door's

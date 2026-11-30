@@ -16,6 +16,7 @@ Unless listed under "Other sources" below, every asset is CC0 from [Poly Haven](
 | desk | [metal_office_desk](https://polyhaven.com/a/metal_office_desk) | model |
 | stool | [metal_stool_01](https://polyhaven.com/a/metal_stool_01) | model |
 | desk_lamp | [desk_lamp_arm_01](https://polyhaven.com/a/desk_lamp_arm_01) | model |
+| pipe_lamp | [industrial_pipe_lamp](https://polyhaven.com/a/industrial_pipe_lamp) | model |
 | utility_box | [utility_box_01](https://polyhaven.com/a/utility_box_01) | model |
 | crate_wood_1 | [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) | model |
 | crate_plastic | [plastic_crate_01](https://polyhaven.com/a/plastic_crate_01) | model |
