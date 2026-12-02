@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Stage, StageContext, StageDef } from './types';
 import { surface, prepareAO, disposeObject } from '../materials';
-import { merged } from '../merge';
+import { grounded, merged, place } from '../merge';
 import { LABS } from '../labs/materials';
 import { batten } from '../labs/fixtures';
 import { buildDoor } from '../door';
@@ -22,17 +22,101 @@ export const DESK = { position: [1.55, 0, 23.9] as const, top: 0.7875, x: [1.55 
  *  the model's origin, and stood on the desk with nothing under it the arm grew out of the wood. It
  *  stands on a flat weighted disc of the kind such lamps are sold with, painted to match: the jaw
  *  sits on the disc and the clamp below it runs down through the disc into the solid desktop, out of
- *  sight from anywhere the camera goes. Where and how it stood before, which read the most natural. */
-const LAMP_AT: [number, number] = [1.5, 23.35];
+ *  sight from anywhere the camera goes. It stands back in the far corner, out of the working area,
+ *  with its shade reaching over to light the clipboard in front of the seat. */
+const LAMP_AT: [number, number] = [1.88, 23.05];
+/** Where somebody on the stool works: the clipboard, in front of the seat. */
+const WORK: [number, number] = [1.35, 23.6];
 const BASE = { radius: 0.1, height: 0.025 };
+// The shade reaches along the model's -z. Turned so that points from the corner to the work.
+const LAMP_TURN = Math.atan2(-(WORK[0] - LAMP_AT[0]), -(WORK[1] - LAMP_AT[1]));
+/** A point in the lamp's own frame, at desk level, in world x and z. */
+const fromLamp = (x: number, z: number): [number, number] => [
+  LAMP_AT[0] + x * Math.cos(LAMP_TURN) + z * Math.sin(LAMP_TURN),
+  LAMP_AT[1] - x * Math.sin(LAMP_TURN) + z * Math.cos(LAMP_TURN),
+];
+const LIGHT = fromLamp(-0.123, -0.443);
 export const LAMP_STAND = {
-  model: 'desk_lamp', base: BASE,
+  model: 'desk_lamp', base: BASE, work: WORK,
   basePosition: [LAMP_AT[0], DESK.top, LAMP_AT[1]] as [number, number, number],
   position: [LAMP_AT[0], DESK.top + BASE.height, LAMP_AT[1]] as [number, number, number],
-  rotationY: 2.1,
-  /** The warm pool's light, where it sat under the old lamp's shade, raised with the lamp. */
-  light: [1.18, 1.0 + (DESK.top + BASE.height - 0.76), 23.68] as [number, number, number],
+  rotationY: LAMP_TURN,
+  /** The warm pool's light, where it sat under the shade when the lamp stood mid desk: the same
+   *  point in the lamp's own frame, so it moves and turns with it. */
+  light: [LIGHT[0], 1.0 + (DESK.top + BASE.height - 0.76), LIGHT[1]] as [number, number, number],
 };
+
+/** What else is on the desk, all on the half of it the camera sees: the booth's sign-in clipboard
+ *  in front of the lamp, turned to the seat; a stapler across from it; a mug of coffee on the stool's
+ *  side, within reach of whoever sits there. Each faces the seat, a little askew, never the camera.
+ *  `reach` is half the prop's footprint diagonal. */
+export const DESK_PROPS = [
+  { model: 'clipboard', at: [1.32, 23.66] as [number, number], ry: -Math.PI / 2 + 0.18, reach: 0.21 },
+  { model: 'stapler', at: [1.82, 23.5] as [number, number], ry: 0.45, reach: 0.11 },
+  { model: 'mug', at: [1.24, 23.22] as [number, number], ry: 2.2, reach: 0.07 },
+];
+
+/** A plain glazed mug. Poly Haven has none, so it is turned here: a lathe of the wall with a lip
+ *  and a foot ring, a handle off one side, and coffee standing a centimetre below the rim. */
+export const MUG = { height: 0.096, radius: 0.042, wall: 0.004 };
+export function mug(): THREE.Group {
+  const g = new THREE.Group(); g.name = 'mug';
+  const { height: h, radius: r, wall: w } = MUG;
+  // Slate glaze: a white mug vanished into the white desktop.
+  const glaze = new THREE.MeshStandardMaterial({ color: 0x2f4152, roughness: 0.36, metalness: 0 });
+  // Outside up from the foot ring, over the rounded lip, and back down the inside to the floor.
+  const profile = [
+    [0, 0.003], [r - 0.006, 0.003], [r - 0.004, 0], [r - 0.001, 0.002], [r, 0.012], [r, h - 0.003], [r - 0.001, h],
+    [r - w + 0.001, h], [r - w, h - 0.003], [r - w, 0.01], [r - w - 0.004, 0.007], [0, 0.007],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), glaze); body.name = 'body'; g.add(body);
+  const coffee = new THREE.Mesh(new THREE.CircleGeometry(r - w, 32), new THREE.MeshStandardMaterial({ color: 0x1a0c05, roughness: 0.45, metalness: 0, envMapIntensity: 0.3 }));
+  coffee.rotation.x = -Math.PI / 2; coffee.position.y = h - 0.012; coffee.name = 'coffee'; g.add(coffee);
+  // A D handle: most of a flattened ring standing off the side, its ends buried in the wall.
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0055, 10, 24, Math.PI * 1.15), glaze);
+  handle.rotation.z = -Math.PI * 0.575; handle.scale.set(0.9, 1.15, 1); handle.position.set(r - 0.004, h * 0.52, 0); handle.name = 'handle'; g.add(handle);
+  g.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+/** The sign-in sheet on the clipboard: a printed form, a ruled table under a header with the JEL
+ *  mark, and the first rows filled in. Ink, not letters: at the size it is seen a hand would be
+ *  unreadable text, so the entries are strokes and the one mark is a logo. */
+function signInSheet(): THREE.Mesh {
+  const W = 400, H = 560, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f2efe6'; g.fillRect(0, 0, W, H);
+  // The JEL mark: a hexagon in the sign's cyan, and the header band beside it.
+  g.strokeStyle = '#2b8fa8'; g.lineWidth = 5; g.beginPath();
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; g.lineTo(46 + 22 * Math.cos(a), 52 + 22 * Math.sin(a)); }
+  g.closePath(); g.stroke();
+  g.fillStyle = '#3a4650'; g.fillRect(86, 40, 220, 10); g.fillRect(86, 58, 140, 7);
+  // The table: a heavy rule under the column heads, then light rules, three columns.
+  const top = 110, row = 26, rows = 16, cols = [24, 150, 300, 376];
+  g.fillStyle = '#3a4650'; for (const [x0, x1] of [[34, 110], [160, 240], [310, 352]]) g.fillRect(x0, top - 16, x1 - x0, 6);
+  g.strokeStyle = '#2a333b'; g.lineWidth = 5; g.beginPath(); g.moveTo(cols[0]!, top); g.lineTo(cols[3]!, top); g.stroke();
+  g.strokeStyle = '#6c7780'; g.lineWidth = 3;
+  for (let r = 1; r <= rows; r++) { g.beginPath(); g.moveTo(cols[0]!, top + r * row); g.lineTo(cols[3]!, top + r * row); g.stroke(); }
+  for (const x of cols) { g.beginPath(); g.moveTo(x, top); g.lineTo(x, top + rows * row); g.stroke(); }
+  // Five visitors in blue ballpoint: a name, a time, a signature.
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  g.strokeStyle = '#1a3a9a'; g.lineWidth = 3.4; g.lineCap = 'round';
+  const scrawl = (x0: number, x1: number, y: number, amp: number) => {
+    g.beginPath(); g.moveTo(x0, y);
+    for (let x = x0; x < x1; x += 4) g.lineTo(x, y - amp * Math.abs(Math.sin(x * 0.45 + rnd() * 2)) + rnd() * 2);
+    g.stroke();
+  };
+  for (let r = 0; r < 5; r++) {
+    const y = top + (r + 1) * row - 7;
+    scrawl(34, 34 + 70 + rnd() * 40, y, 9);
+    scrawl(162, 162 + 40 + rnd() * 20, y, 7);
+    scrawl(312, 312 + 30 + rnd() * 25, y, 11);
+  }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.28), new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  sheet.rotation.x = -Math.PI / 2; sheet.name = 'sign-in-sheet'; sheet.receiveShadow = true;
+  return sheet;
+}
 
 export function boothLights(lamp: PointPlacement, glow: RectPlacement): Placement[] {
   return [
@@ -86,6 +170,16 @@ export function build({ scene, store, anchors, tier, typeface }: StageContext): 
   ].map(([r, y]) => new THREE.Vector2(r, y));
   const base = new THREE.Mesh(new THREE.LatheGeometry(profile, 48), paint);
   base.position.set(...LAMP_STAND.basePosition); base.castShadow = true; base.receiveShadow = true; base.name = 'lamp-base'; root.add(base);
+  for (const p of DESK_PROPS) {
+    const prop = p.model === 'mug' ? mug() : grounded(store.model(p.model));
+    // The clipboard's board is 5.5 mm up once grounded and its clip is at the model's -z end: the
+    // sheet lies just on the board, under the clip's plate, pulled forward in depth so it never
+    // fights the board.
+    if (p.model === 'clipboard') {
+      const sheet = signInSheet(); sheet.position.set(0, 0.0057, -0.0005); prop.add(sheet);
+    }
+    root.add(place(prop, p.at[0], DESK.top, p.at[1], p.ry));
+  }
   // Bolted to the side wall behind the camera's shoulder. On the front wall it stood in the door's
   // own frame, clipping the jamb post and the hazard rail with it.
   const box = store.model('utility_box'); box.position.set(W / 2 - 0.06, 1.75, 24.6); box.rotation.y = -Math.PI / 2; root.add(box);

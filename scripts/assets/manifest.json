@@ -247,7 +247,7 @@
     },
     "clipboard": {
       "id": "clipboard",
-      "group": "file"
+      "group": "booth"
     },
     "notepads": {
       "id": "office_notepads",
@@ -284,7 +284,7 @@
     },
     "stapler": {
       "id": "vintage_stapler",
-      "group": "file"
+      "group": "booth"
     },
     "medical_tape": {
       "id": "medical_tape",
