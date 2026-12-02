@@ -47,12 +47,11 @@ describe('chooseTier', () => {
 });
 
 describe('pixelRatioCap', () => {
-  it('lets phones render sharp and integrated desktop GPUs match a 125% screen', () => {
+  it('lets phones render sharp and keeps integrated desktop GPUs at one', () => {
     expect(pixelRatioCap('low', true)).toBe(1.5);
-    // A laptop at 125% scaling drew the low tier at 1x and the browser stretched every frame by 1.25,
-    // which smeared thin edges. Low draws at up to 1.25 now; the frame governor drops it back to 1
-    // on a machine that cannot hold it.
-    expect(pixelRatioCap('low', false)).toBe(1.25);
+    // Tried at 1.25 so a 125% laptop screen was not stretched (2026-12-01). On Iris Xe the median
+    // frame went from 17 ms to 33 ms: the sharper edges were not worth half the frame rate.
+    expect(pixelRatioCap('low', false)).toBe(1);
     expect(pixelRatioCap('high', false)).toBe(1.5);
     expect(pixelRatioCap('lite', true)).toBe(1);
   });

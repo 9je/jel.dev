@@ -89,7 +89,7 @@ export function readTierInput(canvas?: HTMLCanvasElement): TierInput {
  *  not, and stays at one. */
 export function pixelRatioCap(tier: Tier, coarse: boolean): number {
   if (tier === 'lite') return 1;
-  if (tier === 'low') return coarse ? 1.5 : 1.25;
+  if (tier === 'low') return coarse ? 1.5 : 1;
   return 1.5;
 }
 
