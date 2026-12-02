@@ -351,9 +351,10 @@ function slab(width: number, at: number, inset: number, uvs: boolean): THREE.Buf
     uv.needsUpdate = true;
   }
   // The shape is drawn depth by height and extruded along z. A quarter turn lays its depth along z
-  // and its extrusion across x.
+  // and its extrusion across x, from -width to 0, so the whole width moves it to run from `at`. It
+  // moved by half, which stood every cabinet's body 0.36 to one side of its own side panels.
   geo.rotateY(-Math.PI / 2);
-  geo.translate(at + width / 2, 0, 0);
+  geo.translate(at + width, 0, 0);
   return geo;
 }
 

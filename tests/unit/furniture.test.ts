@@ -39,6 +39,19 @@ describe('the break room kit', () => {
     expect(box.max.y - box.min.y).toBeLessThan(1.95);
   });
 
+  it('builds the cabinet body between its own side panels, not half a machine to one side', () => {
+    // The carcass was extruded across the machine and shifted by half its width instead of all of
+    // it, so it stood 0.36 to the left of its sides: in the row it showed as a second, unpainted
+    // cabinet slipped half out from behind each machine.
+    const cab = kit.arcadeCabinet({ title: 'faction.tools', accent: '#3D7BE0', seed: 3 });
+    const all = new THREE.Box3().setFromObject(cab);
+    expect(all.min.x).toBeCloseTo(-0.38, 3); expect(all.max.x).toBeCloseTo(0.38, 3);
+    const body = new THREE.Box3().setFromObject(cab.children[0]!), sides = new THREE.Box3().setFromObject(cab.children[1]!);
+    expect((body.min.x + body.max.x) / 2).toBeCloseTo(0, 3);
+    expect(sides.min.x).toBeCloseTo(-0.38, 3); expect(sides.max.x).toBeCloseTo(0.38, 3);
+    expect(body.min.x).toBeGreaterThanOrEqual(sides.min.x); expect(body.max.x).toBeLessThanOrEqual(sides.max.x);
+  });
+
   it('builds a counter run the length it was asked for', () => {
     for (const len of [3, 4.2]) {
       const box = new THREE.Box3().setFromObject(kit.kitchenette(len));
