@@ -22,7 +22,10 @@ export function lights(): Placement[] {
     // rather than down the wall behind them. Hung tight to the wall with a wide cone it washed the
     // panel to the ceiling and blew the sign on it to a white rectangle, and it was doing very
     // little for the cabinets themselves, which are vertical and take almost nothing off a ceiling.
-    { kind: 'spot', position: [row[0], 3.02, row[1]], target: [row[0], 1.25, row[1] - 1.2], intensity: 44, distance: 16, ...room, angle: Math.PI / 4 },
+    // Aimed a little west of its fitting and opened from 45 to 52 degrees so the character bot at the
+    // row's west end sits inside the cone: at 45 it stood past the edge and read dark. Still aimed
+    // low at the machines' faces, so the sign over them keeps its lettering.
+    { kind: 'spot', position: [row[0], 3.02, row[1]], target: [row[0] - 0.8, 1.15, row[1] - 1.2], intensity: 48, distance: 16, ...room, angle: Math.PI / 3.45 },
     { kind: 'spot', position: [lounge[0], 3.02, lounge[1]], target: [lounge[0] - 0.4, 0, lounge[1] - 1.4], intensity: 52, distance: 18, ...room },
     { kind: 'spot', position: [west[0], 3.02, west[1]], target: [west[0] - 0.5, 0, west[1] - 1.2], intensity: 62, distance: 22, ...room },
     { kind: 'point', position: [-31.9, 1.2, Z0 + 0.7], color: 0x3d7be0, intensity: 3.4, distance: 4.5, decay: 2 },

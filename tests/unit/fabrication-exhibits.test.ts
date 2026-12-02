@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as THREE from 'three';
-import type { cassette as Cassette, controller as Controller, key as Key, lcdModule as LcdModule, crtStation as CrtStation, keyCabinet as KeyCabinet, turntable as Turntable } from '../../src/scenes/walk/stages/fabrication/exhibits';
+import type { cassette as Cassette, controller as Controller, key as Key, lcdModule as LcdModule, crtStation as CrtStation, keyCabinet as KeyCabinet, turntable as Turntable, keyMonitor as KeyMonitor } from '../../src/scenes/walk/stages/fabrication/exhibits';
 
 // The cassette prints its own label, and vitest runs in node with no DOM. A stub canvas is enough:
 // nothing here reads a pixel back, only the shapes the products are built from are measured.
-let controller: typeof Controller, key: typeof Key, cassette: typeof Cassette, lcdModule: typeof LcdModule, crtStation: typeof CrtStation, keyCabinet: typeof KeyCabinet, turntable: typeof Turntable;
+let controller: typeof Controller, key: typeof Key, cassette: typeof Cassette, lcdModule: typeof LcdModule, crtStation: typeof CrtStation, keyCabinet: typeof KeyCabinet, turntable: typeof Turntable, keyMonitor: typeof KeyMonitor, ezkeyScreen: typeof import('../../src/scenes/walk/stages/fabrication/exhibits').ezkeyScreen;
 beforeAll(async () => {
   const context = () => new Proxy({} as Record<string | symbol, unknown>, {
     get: (t, k) => (k in t ? t[k] : () => ({ width: 100, addColorStop() {} })),
@@ -13,7 +13,7 @@ beforeAll(async () => {
   (globalThis as unknown as { document: unknown }).document = {
     createElement: () => { const ctx = context(); return { width: 0, height: 0, getContext: () => ctx }; },
   };
-  ({ controller, key, cassette, lcdModule, crtStation, keyCabinet, turntable } = await import('../../src/scenes/walk/stages/fabrication/exhibits'));
+  ({ controller, key, cassette, lcdModule, crtStation, keyCabinet, turntable, keyMonitor, ezkeyScreen } = await import('../../src/scenes/walk/stages/fabrication/exhibits'));
 });
 
 // The office stands each product at the plinth top, face toward +z, on a cap 1.0 m across and
@@ -53,7 +53,7 @@ describe('fabrication exhibits', () => {
     // The label and the clamp, and not the grooves or the arm.
     expect(spin.children.length).toBe(2);
   });
-  it.each([['lcd module', () => lcdModule(new THREE.Texture())], ['crt station', () => crtStation(new THREE.Texture(), television())], ['key cabinet', () => keyCabinet()], ['record player', () => turntable()]] as const)('%s reads at exhibition scale and stays on the cap', (_name, make) => {
+  it.each([['lcd module', () => lcdModule(new THREE.Texture())], ['crt station', () => crtStation(new THREE.Texture(), television())], ['key cabinet', () => keyCabinet()], ['ezkey monitor', () => keyMonitor()], ['record player', () => turntable()]] as const)('%s reads at exhibition scale and stays on the cap', (_name, make) => {
     const b = box(make());
     expect(Math.max(b.max.x - b.min.x, b.max.y - b.min.y)).toBeGreaterThan(0.5);
     expect(b.min.y).toBeGreaterThanOrEqual(-0.001);
@@ -119,5 +119,31 @@ describe('fabrication exhibits', () => {
       let n = 0; make().traverse((o) => { if ((o as THREE.Mesh).isMesh) n++; });
       expect(n).toBeLessThanOrEqual(10);
     }
+  });
+
+  it('types an API key into ezkey, saves it, shows it stored and masked, then starts over', () => {
+    const at = (t: number) => ezkeyScreen(t);
+    // Empty to begin with, then a character at a time, never more than the whole key.
+    expect(at(0.2).typed).toBe(0);
+    const early = at(1.5).typed, later = at(3.0).typed;
+    expect(early).toBeGreaterThan(0); expect(later).toBeGreaterThan(early);
+    expect(at(3.9).typed).toBe(at(3.9).key.length);
+    // Saved: the toast is up and the field is masked down to its last four.
+    const saved = at(5.5);
+    expect(saved.stored).toBe(true);
+    expect(saved.field.endsWith(saved.key.slice(-4))).toBe(true); expect(saved.field).not.toContain(saved.key.slice(0, 6));
+    // And round again, so the exhibit is never stuck on one frame.
+    expect(at(0.2 + ezkeyScreen(0).period).typed).toBe(0);
+  });
+  it('stands the ezkey monitor upright facing the camera with a lit screen', () => {
+    const m = keyMonitor(); m.updateMatrixWorld(true);
+    const screen = m.getObjectByName('screen') as THREE.Mesh;
+    expect(screen).toBeDefined();
+    const b = new THREE.Box3().setFromObject(screen);
+    // A 16 by 10 panel, about 0.6 across, up off the cap on its stand, facing +z.
+    expect(b.max.x - b.min.x).toBeGreaterThan(0.5); expect(b.max.x - b.min.x).toBeLessThan(0.7);
+    expect(b.min.y).toBeGreaterThan(0.08);
+    const n = new THREE.Vector3(0, 0, 1).applyQuaternion(screen.getWorldQuaternion(new THREE.Quaternion()));
+    expect(n.z).toBeGreaterThan(0.9);
   });
 });

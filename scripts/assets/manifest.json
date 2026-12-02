@@ -205,6 +205,10 @@
       "id": "wall_clock",
       "group": "recreation"
     },
+    "dartboard": {
+      "id": "dartboard",
+      "group": "recreation"
+    },
     "plant": {
       "id": "potted_plant_01",
       "group": "recreation"

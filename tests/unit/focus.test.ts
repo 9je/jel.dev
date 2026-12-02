@@ -68,6 +68,22 @@ describe('the lean toward an exhibit', () => {
     expect(moved).toBeLessThanOrEqual(DOLLY_MAX + 1e-9);
     expect(c.position.y).toBe(1.7);
   });
+  it('walks in until the exhibit stands at the distance it asks for, so opening one brings it close', () => {
+    // An exhibit four metres off that wants to be read from two: the camera covers the two metres.
+    const target = new Vector3(0, 1.2, -4);
+    const f = new Focus(); f.setTarget(target, 2); run(f, 2);
+    const c = cam(); f.apply(c);
+    const left = Math.hypot(c.position.x - target.x, c.position.z - target.z);
+    expect(left).toBeCloseTo(2, 2);
+    // Already closer than it asks: no step back, and no step in.
+    const g = new Focus(); g.setTarget(new Vector3(0, 1.2, -1.5), 2); run(g, 2);
+    const d = cam(); g.apply(d);
+    expect(d.position.distanceTo(new Vector3(0, 1.7, 0))).toBeLessThan(1e-9);
+  });
+  it('reaches an exhibit across a big room, as the far rack in operations is', () => {
+    const pose = { position: new Vector3(0, 1.7, 0), target: new Vector3(0, 1.7, -1) };
+    expect(leanTarget(new Vector3(2, 1.2, -12), pose).exhibit).toBe(true);
+  });
   it('holds the exhibit off centre by the offset it is given, to clear the panel', () => {
     const f = new Focus(); f.setTarget(exhibit); f.offset = 0.2; run(f, 2);
     const c = cam(); f.apply(c);

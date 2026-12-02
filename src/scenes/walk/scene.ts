@@ -758,7 +758,12 @@ export async function mountWalk(canvas: HTMLCanvasElement, opts: WalkOptions): P
       // centre. With nothing to hold there is nothing to move aside for.
       const hHalf = Math.tan(THREE.MathUtils.degToRad(baseFov / 2)) * camera.aspect;
       focus.offset = aim.exhibit ? Math.atan(Math.min(0.45, covered) * hHalf) : 0;
-      focus.setTarget(aim.at);
+      // Read from far enough that the whole exhibit fits the part of the frame the panel leaves: its
+      // bounding sphere about across the lens. The box takes in a plinth and its nameplate as well as
+      // the product, so the product itself ends up a good share of the frame.
+      const radius = box && !box.isEmpty() ? box.getSize(new THREE.Vector3()).length() / 2 : 0;
+      const stand = aim.exhibit ? Math.max(1.4, radius / Math.tan(THREE.MathUtils.degToRad(baseFov / 2)) * 1.2) : 0;
+      focus.setTarget(aim.at, stand);
       hoverFx.hold(aim.exhibit ? spot : null);
     },
     pointer(nx, ny) { if (!still) focus.setPointer(nx, ny); },

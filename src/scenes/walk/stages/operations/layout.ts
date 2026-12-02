@@ -89,13 +89,15 @@ export const TAPE_RUNS: [[number, number], [number, number]][] = [
 
 /**
  * The three jobs standing in the aisle, down the south side in the order the walk meets them: the
- * rollout parked at the open gate, the cart of servers under the south cold spot, the cross connect
- * frame beyond it. `[x, z, ry]`. All three stand between the walked line and the south cage, far
+ * rollout parked at the open gate, the cross connect frame under the south cold spot, the cart of
+ * servers beyond it. `[x, z, ry]`. All three stand between the walked line and the south cage, far
  * enough off the line that the walk passes them and never brushes one.
  */
 export const STATIONS = {
   rollout: [GATE_X + 0.7, -34.55, 0] as const,
-  cart: [-64.7, -33.95, 0.1] as const,
-  frame: [-67.3, -34.25, 0] as const,
-  toolbox: [-66.55, -33.85, 0.5] as const,
+  // The frame stands in front of the cart: its knot of cable is the room's best thing, and behind the
+  // cart it was small and then covered by its own card when opened. The toolbox stays at its foot.
+  frame: [-64.7, -34.25, 0] as const,
+  cart: [-67.3, -33.95, 0.1] as const,
+  toolbox: [-63.95, -33.85, 0.5] as const,
 };

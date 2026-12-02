@@ -45,6 +45,7 @@ Unless listed under "Other sources" below, every asset is CC0 from [Poly Haven](
 | microwave | [vintage_microwave](https://polyhaven.com/a/vintage_microwave) | model |
 | kettle | [vintage_electric_kettle](https://polyhaven.com/a/vintage_electric_kettle) | model |
 | wall_clock | [wall_clock](https://polyhaven.com/a/wall_clock) | model |
+| dartboard | [dartboard](https://polyhaven.com/a/dartboard) | model |
 | plant | [potted_plant_01](https://polyhaven.com/a/potted_plant_01) | model |
 | bench | [painted_wooden_bench](https://polyhaven.com/a/painted_wooden_bench) | model |
 | security_camera | [security_camera_01](https://polyhaven.com/a/security_camera_01) | model |

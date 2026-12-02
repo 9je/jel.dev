@@ -47,6 +47,17 @@
 .dock-link[aria-current='true'] .dock-dot { background: var(--wing-light); box-shadow: 0 0 10px var(--wing-light); }
 .dock-label { opacity: 0; transform: translateX(4px); transition: opacity 150ms, transform 150ms; }
 .dock:hover .dock-label, .dock-link:focus-visible .dock-label, .dock-link[aria-current='true'] .dock-label { opacity: 1; transform: none; }
+/* The dock takes the pointer only on its dots and the effects switch. Its box is as wide as the
+   labels it shows on hover, and that box sat over earworm, the bay's last exhibit, so the record
+   player could not be clicked. A dot keeps its link working (the click bubbles to it), and gets a
+   few pixels of reach round it since it is only ten across. */
+.dock, .dock-link { pointer-events: none; }
+.dock-dot, .dock-effects { pointer-events: auto; }
+/* Once a dot has the pointer the whole of each link takes it, labels too, so sliding across to a
+   label keeps the dock hovered instead of dropping it the moment the pointer leaves the dot. */
+.dock:hover .dock-link { pointer-events: auto; }
+.dock-dot { position: relative; }
+.dock-dot::after { content: ''; position: absolute; inset: -7px; }
 .dock-effects { justify-self: end; background: var(--surface); color: var(--text-dim); border: 1px solid var(--surface-edge); border-radius: var(--radius); padding: 0.3rem 0.6rem; font: inherit; font-size: 0.8rem; font-stretch: 75%; font-weight: 600; cursor: pointer; }
 .dock-effects[aria-pressed='true'] { color: var(--panel-white); }
 @media (max-width: 700px) { .dock { top: auto; bottom: 0.75rem; right: 0.75rem; left: 0.75rem; transform: none; grid-template-columns: 1fr auto; } .dock-list { grid-auto-flow: column; justify-content: space-between; } .dock-label { display: none; } }
@@ -147,6 +158,14 @@
    turning events back on for the whole of it put an invisible sheet over the canvas and the room
    underneath could never be clicked. Everything a stop holds lives inside `.stop-inner`. */
 .walk[data-mode='full'] .stop[data-active] .stop-inner { pointer-events: auto; }
+/* With a mouse, only what does something takes the pointer: the rows and their toggle, and links.
+   The stop's name, its lead and the space round them let the pointer through to the room, so an
+   exhibit standing behind the column can still be hovered and clicked. In the bay conch.gg stands
+   behind the name. On a touch screen the column is a sheet that is dragged, and keeps the lot. */
+@media (pointer: fine) {
+  .walk[data-mode='full'] .stop[data-active] .stop-inner { pointer-events: none; }
+  .walk[data-mode='full'] .stop[data-active] :is(.stop-body, .stop-more-toggle, a) { pointer-events: auto; }
+}
 /* The copy column is signage: the stop's name, its one line, and one line for each project in the
    room. Nothing else. Jordan's "on screen ui is getting in the way of visualization" was a column
    of open cards down the left third of the frame, and the detail belongs to the exhibits now: the

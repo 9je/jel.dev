@@ -5,10 +5,10 @@ import { papers } from '../../labs/props';
 import { taskChair } from '../../labs/furniture';
 import { cage, cageGate, cableBundle, serverRack, trunkPipe, wallPanel } from '../../labs/plant';
 import { labSteel } from '../../labs/materials';
-import { stanchion, tapeStrip } from '../../labs/signage';
+import { signBox, stanchion, tapeStrip } from '../../labs/signage';
 import { canvas, own, rng } from '../../labs/textures';
 import { radialTexture } from '../../textures';
-import { X0, W, XC, ZC, Z0, Z1, RACK_Z, TRUNK, CAGE_Z, RACK_XS, GATE_X, FIRE_NORTH, TAPE_Y, TAPE_RUNS, STANCHIONS, STATIONS } from './layout';
+import { X0, W, XC, ZC, Z0, Z1, RACK_Z, TRUNK, CAGE_Z, RACK_XS, GATE_X, FIRE_NORTH, TAPE_Y, TAPE_RUNS, STANCHIONS, STATIONS, H as H_CEIL } from './layout';
 import { patchFrame, rolloutStation, serverCart, toolbox } from './exhibits';
 
 /** One rack's unit material and the seed that gives it its own beat. */
@@ -167,6 +167,26 @@ export async function buildDressing(ctx: StageContext, root: THREE.Group): Promi
   await add(frame);
   await add(place(toolbox(store), STATIONS.toolbox[0], 0, STATIONS.toolbox[1], STATIONS.toolbox[2]));
   hotspots.push({ id: 'workflow-automation', kind: 'project', label: 'Workflow automation', object: frame, stop: 'operations' });
+  // A light box hung over each job on two drops from the ceiling, square to the aisle and facing down
+  // it the way it is walked. Every other room names its exhibits, a nameplate on each plinth and a
+  // marquee on each machine, and here nothing said which of the things in the hall were the work:
+  // "very unclear what objects in the room are actionable". Each sign joins its station's group, so
+  // the pointer that finds the sign finds the station. Numbered in the order the aisle meets them.
+  const jobSign = (text: string, code: string, x: number, z: number, w: number) => {
+    const g = new THREE.Group();
+    const Y = 2.75, HS = 0.26;
+    g.add(place(signBox(text, { w, h: HS, accent: 0xcfe6ee, on: true, code }), 0, Y, 0));
+    const drops: THREE.BufferGeometry[] = [];
+    for (const dz of [-w / 2 + 0.08, w / 2 - 0.08]) drops.push(new THREE.CylinderGeometry(0.008, 0.008, H_CEIL - Y - HS / 2, 6).translate(0, (H_CEIL + Y + HS / 2) / 2, dz));
+    g.add(merged(drops, labSteel(0x6d7a84)));
+    g.position.set(x, 0, z); g.rotation.y = Math.PI / 2;
+    return g;
+  };
+  const hang = (station: THREE.Object3D, sign: THREE.Object3D) => { station.updateMatrixWorld(true); sign.updateMatrixWorld(true); station.attach(sign); };
+  hang(bay, jobSign('PLATFORM DEVELOPMENT', 'OPS 04', X0 + 1.4, -31, 1.7));
+  hang(rollout, jobSign('PRODUCT ROLLOUTS', 'OPS 01', STATIONS.rollout[0], STATIONS.rollout[1], 1.4));
+  hang(frame, jobSign('WORKFLOW AUTOMATION', 'OPS 02', STATIONS.frame[0], STATIONS.frame[1], 1.6));
+  hang(cart, jobSign('MCP SERVERS', 'OPS 03', STATIONS.cart[0], STATIONS.cart[1], 1.1));
   await add(place(stepladder(), -64.6, 0, Z1 - 0.75, 0.15));
   await add(papers([
     [X0 + 3, 0, -30.4, 0.2], [X0 + 3.8, 0, -31.6, 1.1], [-66, 0, -30.2, 2.4], [-61, 0, -31.8, 0.7],

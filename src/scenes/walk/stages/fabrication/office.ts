@@ -10,7 +10,7 @@ import { papers, glassRoom } from '../../labs/props';
 import { paperSheet } from '../../labs/textures';
 import { signBox } from '../../labs/signage';
 import { EXHIBITS, OFFICE, PLINTH, SODIUM } from './layout';
-import { controller, keyCabinet, turntable, lcdModule, crtStation } from './exhibits';
+import { controller, keyMonitor, turntable, lcdModule, crtStation } from './exhibits';
 import { reel, type Reel } from '../../labs/reel';
 import { nameplateFace, numberTag, dispatchBoardFace, consoleKeys } from './boards';
 import { streakBoard } from './streak';
@@ -258,10 +258,12 @@ export function buildOffice(ctx: StageContext, root: THREE.Group): { light: Poin
   const reels: Reel[] = [reel('/screens/phob.webp', 2, 2, 2.3, { pixel: true }), reel('/screens/hk.webp', 2, 2, 3.1)];
   // What turns: the record's label, at the speed a long player turns.
   const spinning: THREE.Object3D[] = [];
+  // What redraws: ezkey's screen, typing its key.
+  const ticking: ((dt: number) => void)[] = [];
   const makers: Record<string, () => THREE.Group> = {
     'phob-screen': () => lcdModule(reels[0]!.texture),
     'hollow-knight-melee': () => crtStation(reels[1]!.texture, store.model('crt_tv')),
-    ezkey: keyCabinet,
+    ezkey: () => { const m = keyMonitor(); ticking.push(m.userData.tick as (dt: number) => void); return m; },
     conch: () => controller(store.model('gamecube_controller')),
     earworm: () => { const t = turntable(); spinning.push(t.userData.spin as THREE.Object3D); return t; },
   };
@@ -300,7 +302,7 @@ export function buildOffice(ctx: StageContext, root: THREE.Group): { light: Poin
 
   return {
     light: { kind: 'point', position: [OX, H - 0.4, OZ], color: LABS.cold, intensity: 6, distance: 12, decay: 1.8 }, hotspots,
-    update(dt) { for (const r of reels) r.update(dt); for (const o of spinning) o.rotation.z -= dt * 3.49; },
+    update(dt) { for (const r of reels) r.update(dt); for (const o of spinning) o.rotation.z -= dt * 3.49; for (const t of ticking) t(dt); },
     dispose() { for (const r of reels) r.dispose(); },
   };
 }

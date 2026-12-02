@@ -73,7 +73,7 @@ test('a sealed project that is not a flagship still keeps its details behind bar
 
 test('dock anchors reach their sections on the lite path', async ({ page }) => {
   await page.goto('/?effects=off');
-  await page.locator('a[data-stop-link="containment"]').click();
+  await page.locator('a[data-stop-link="containment"] .dock-dot').click();
   await expect(page).toHaveURL(/#containment$/);
   const inView = await page.locator('section[data-stop="containment"]').evaluate((el) => el.getBoundingClientRect().top < 10);
   expect(inView).toBe(true);
@@ -103,7 +103,7 @@ test('full path mounts the scene and the dock flies to a stop', async ({ page })
   await expect(page.locator('[data-walk]')).toHaveAttribute('data-mode', 'full', { timeout: 30_000 });
   await expect(page.locator('[data-preloader]')).toHaveAttribute('data-state', 'hidden', { timeout: 60_000 });
   await expect(page.locator('section[data-stop="booth"]')).toHaveAttribute('data-active', '');
-  await page.locator('a[data-stop-link="fabrication"]').click();
+  await page.locator('a[data-stop-link="fabrication"] .dock-dot').click();
   // SwiftShader draws the dressed hall at about one frame a second, and the dock flight is a
   // Lenis animation that needs frames to advance. On a GPU the hash changes inside a second.
   await expect(page).toHaveURL(/#fabrication$/, { timeout: 60_000 });
@@ -398,7 +398,7 @@ test('every room builds in the background and a far dock jump lands', async ({ p
   await expect(page.locator('[data-preloader]')).toHaveAttribute('data-state', 'hidden', { timeout: 120_000 });
   // credentials now has a real room, so this click waits on its background build, not just the
   // dock click and preloader states.
-  await page.locator('a[data-stop-link="credentials"]').click();
+  await page.locator('a[data-stop-link="credentials"] .dock-dot').click();
   await expect(page).toHaveURL(/#credentials$/, { timeout: 220_000 });
   await expect(page.locator('section[data-stop="credentials"]')).toHaveAttribute('data-active', '', { timeout: 30_000 });
   await expect(page.locator('[data-preloader]')).toHaveAttribute('data-state', 'hidden', { timeout: 30_000 });

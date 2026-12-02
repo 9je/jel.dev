@@ -97,6 +97,15 @@ export async function buildDressing(ctx: StageContext, root: THREE.Group): Promi
   await add(station);
   hotspots.push({ id: 'trading-desk', kind: 'project', label: 'AI trading desk', object: station, stop: 'recreation' });
 
+  // The panel the row and the desk stand against was a dark empty field: "wall in recreation is
+  // super undetailed". A cork board over the desk, the kind a corner somebody works from collects,
+  // and the dartboard every break room has, beside it over the desk's far end. Both hang on the
+  // panel's face, 0.08 off the wall, not on the wall behind it.
+  const onPanel = Z0 + 0.09;
+  await add(place(noticeBoard(), TRADING_DESK.x - 0.3, 1.95, onPanel));
+  // The scan already stands upright, face out along +z, its back on the origin.
+  await add(place(prop('dartboard'), TRADING_DESK.x + 0.9, 1.56, onPanel));
+
   // The sign over the row, on the wall above the marquees. A lit box at the head of an aisle is how
   // a building this size tells you what a corner of a room is for, and it is what makes the row the
   // thing you look at on the way in rather than the machines.
@@ -229,4 +238,54 @@ function statusBoard(set: THREE.Group, S = 1.3): THREE.Group {
 function deadPlant(plant: THREE.Group): THREE.Group {
   plant.traverse((o) => { if (o instanceof THREE.Mesh) { const m = (o.material as THREE.MeshStandardMaterial).clone(); m.color.setHex(0x6b6a55); o.material = m; } });
   return plant;
+}
+
+/**
+ * A cork notice board: a pine frame round a cork panel, and what collects on one in a break room,
+ * a few sheets and sticky notes pinned at odd angles and a photo. Nothing on it is readable, the way
+ * nothing is from across a room: ruled lines and blocks stand for print. Origin at the centre of the
+ * face, flat against the wall, facing +z.
+ */
+function noticeBoard(): THREE.Group {
+  const W = 1.1, H = 0.72, g = new THREE.Group();
+  const c = document.createElement('canvas'); c.width = 880; c.height = 576;
+  const x = c.getContext('2d')!;
+  let seed = 11; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  // Cork: a warm brown with a fine speckle.
+  x.fillStyle = '#9b6b3f'; x.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 9000; i++) { x.fillStyle = r() < 0.5 ? 'rgba(60,35,15,0.25)' : 'rgba(210,170,120,0.2)'; x.fillRect(r() * c.width, r() * c.height, 2, 2); }
+  const pin = (px: number, py: number, col: string) => { x.fillStyle = 'rgba(0,0,0,0.35)'; x.beginPath(); x.arc(px + 2, py + 3, 7, 0, Math.PI * 2); x.fill(); x.fillStyle = col; x.beginPath(); x.arc(px, py, 7, 0, Math.PI * 2); x.fill(); };
+  const sheet = (cx: number, cy: number, w: number, h: number, rot: number, paper: string, lines: boolean, pinCol: string) => {
+    x.save(); x.translate(cx, cy); x.rotate(rot);
+    x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(-w / 2 + 4, -h / 2 + 6, w, h);
+    x.fillStyle = paper; x.fillRect(-w / 2, -h / 2, w, h);
+    if (lines) {
+      x.fillStyle = '#4a5560'; x.fillRect(-w / 2 + 16, -h / 2 + 18, w * 0.55, 9);
+      x.fillStyle = 'rgba(70,80,90,0.55)';
+      for (let y = -h / 2 + 44; y < h / 2 - 16; y += 15) x.fillRect(-w / 2 + 16, y, (w - 32) * (0.6 + r() * 0.4), 4);
+    }
+    x.restore(); pin(cx + Math.sin(rot) * 0 , cy - h / 2 + 10, pinCol);
+  };
+  sheet(170, 210, 190, 250, -0.05, '#efece3', true, '#c8322b');
+  sheet(400, 180, 170, 220, 0.04, '#e9e6dc', true, '#3d7be0');
+  // A photo: a grey print with a darker band where its subject is.
+  x.save(); x.translate(600, 160); x.rotate(-0.08); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(-76, -54, 156, 116); x.fillStyle = '#f4f4f0'; x.fillRect(-80, -60, 160, 120);
+  const grad = x.createLinearGradient(0, -48, 0, 48); grad.addColorStop(0, '#6f8a9e'); grad.addColorStop(1, '#3c4a52'); x.fillStyle = grad; x.fillRect(-70, -50, 140, 92); x.restore(); pin(600, 106, '#e8b923');
+  // Sticky notes, the colours they come in.
+  for (const [nx, ny, col, rot] of [[720, 380, '#f2d05a', 0.09], [560, 380, '#8fd3c9', -0.06], [330, 430, '#f29ab0', 0.05]] as [number, number, string, number][]) {
+    x.save(); x.translate(nx, ny); x.rotate(rot); x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(-46, -42, 96, 92); x.fillStyle = col; x.fillRect(-48, -46, 96, 92);
+    x.fillStyle = 'rgba(40,40,60,0.45)'; for (let y = -26; y < 30; y += 16) x.fillRect(-36, y, 50 + r() * 22, 4); x.restore();
+  }
+  sheet(160, 450, 150, 110, 0.07, '#dfe8ee', true, '#2ecc71');
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0 }));
+  face.position.z = 0.012; g.add(face);
+  // The frame: four pine bars standing proud of the cork.
+  const pine = new THREE.MeshStandardMaterial({ color: 0xb08356, roughness: 0.7 });
+  const T = 0.035, D = 0.03;
+  for (const [w, h, px, py] of [[W + T * 2, T, 0, H / 2 + T / 2], [W + T * 2, T, 0, -H / 2 - T / 2], [T, H, -W / 2 - T / 2, 0], [T, H, W / 2 + T / 2, 0]] as [number, number, number, number][]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, D), pine); bar.position.set(px, py, D / 2); g.add(bar);
+  }
+  const back = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.01), pine); back.position.z = 0.005; g.add(back);
+  return g;
 }

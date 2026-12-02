@@ -31,7 +31,7 @@ export const EXHIBITS: { id: string; label: string; subtitle: string; dz: number
   { id: 'conch', label: 'conch.gg', subtitle: 'GameCube hardware', dz: 2.35 },
   { id: 'phob-screen', label: 'phob-screen', subtitle: 'Controller display', dz: 1.0 },
   { id: 'hollow-knight-melee', label: 'HK: Melee', subtitle: 'Melee in Hallownest', dz: -0.35 },
-  { id: 'ezkey', label: 'ezkey.io', subtitle: 'Key store', dz: -1.7 },
+  { id: 'ezkey', label: 'ezkey.io', subtitle: 'API key store', dz: -1.7 },
   { id: 'earworm', label: 'earworm.games', subtitle: 'Guess the song', dz: -3.05 },
 ];
 /** A plinth's body: `w` along the glass, `d` toward the camera. Its cap is 5 cm proud all round. */

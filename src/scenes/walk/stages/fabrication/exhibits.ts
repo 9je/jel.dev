@@ -482,3 +482,104 @@ export function keyCabinet(): THREE.Group {
   const set = new THREE.Group(); set.position.z = -0.18; set.add(...g.children); g.add(set);
   return g;
 }
+
+/**
+ * What ezkey's screen shows at `t` seconds: somebody adding a vendor's API key. The field fills a
+ * character at a time, the key is saved, the toast says where it went and the field drops to its
+ * last four, then it starts over. Pure, so the timeline can be read in a test. Jordan's ask: "a
+ * monitor with a cool screen asking for an api key, and it being typed in".
+ */
+export function ezkeyScreen(t: number): { period: number; key: string; typed: number; pressed: boolean; stored: boolean; field: string; caret: boolean } {
+  const key = '7f3a9c2e41b8d05f6e92a1c4', period = 9;
+  const s = ((t % period) + period) % period;
+  // Typed between 0.6 s and 3.6 s, a little unevenly, the way a person types a string they read off another screen.
+  const typing = Math.min(1, Math.max(0, (s - 0.6) / 3));
+  const typed = typing <= 0 ? 0 : Math.min(key.length, Math.ceil(key.length * (typing + 0.04 * Math.sin(typing * 23))));
+  const pressed = s >= 4.2 && s < 4.5, stored = s >= 4.5 && s < 8.2;
+  const field = stored ? '•'.repeat(12) + key.slice(-4) : key.slice(0, typed);
+  const caret = !stored && (typed < key.length || Math.floor(s * 2) % 2 === 0);
+  return { period, key, typed, pressed, stored, field, caret };
+}
+
+/**
+ * ezkey on a flat panel on its stand: the app's own dark theme and amber key badge, adding an API key.
+ * The key cabinet it replaces read as a box of coloured tags, and nobody could say what it was.
+ * Origin on the cap, the panel facing +z. `userData.tick(dt)` steps the screen; it only redraws when
+ * what it shows has changed, at most ten times a second.
+ */
+export function keyMonitor(): THREE.Group {
+  const g = new THREE.Group();
+  const plastic = shell(0x15181c, 0.55, 0.1);
+  // A 16 by 10 panel 0.64 across in a thin bezel, on a neck and an oval foot.
+  const PW = 0.64, PH = 0.41, PD = 0.035, LIFT = 0.12;
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, PD), plastic);
+  panel.position.set(0, LIFT + PH / 2, 0); g.add(panel);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(PW * 0.6, PH * 0.55, 0.03), plastic);
+  back.position.set(0, LIFT + PH / 2, -PD / 2 - 0.015); g.add(back);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.06, LIFT + PH * 0.35, 0.03), plastic);
+  neck.position.set(0, (LIFT + PH * 0.35) / 2, -PD / 2 - 0.045); g.add(neck);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.135, 0.014, 40), plastic);
+  foot.scale.z = 0.75; foot.position.set(0, 0.007, -0.03); g.add(foot);
+
+  const W = 1024, H = 640;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.375), new THREE.MeshStandardMaterial({
+    color: 0x000000, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.1, roughness: 0.3, metalness: 0,
+  }));
+  screen.position.set(0, LIFT + PH / 2, PD / 2 + 0.001); screen.name = 'screen'; g.add(screen);
+
+  // ezkey's dark theme, from its own stylesheet.
+  const APP = '#0b1220', SURFACE = '#111a2c', SURFACE2 = '#18233a', LINE = '#243146', BODY = '#cbd5e1', MUTED = '#94a3b8', BRIGHT = '#f1f5f9', AMBER = '#f6b73c';
+  const UI = '"Saira Variable", "Saira", system-ui, sans-serif', MONO = 'ui-monospace, "DejaVu Sans Mono", monospace';
+  const round = (x: number, y: number, w: number, h: number, r: number) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+  const badge = (x: number, y: number, s: number) => {
+    ctx.fillStyle = AMBER; round(x, y, s, s, s * 0.22); ctx.fill();
+    // The key-round glyph: a ring and a shaft with one tooth, in the badge's dark ink.
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = s * 0.09; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(x + s * 0.38, y + s * 0.4, s * 0.15, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + s * 0.48, y + s * 0.5); ctx.lineTo(x + s * 0.72, y + s * 0.74); ctx.moveTo(x + s * 0.63, y + s * 0.65); ctx.lineTo(x + s * 0.55, y + s * 0.73); ctx.stroke();
+  };
+  const draw = (st: ReturnType<typeof ezkeyScreen>) => {
+    ctx.fillStyle = APP; ctx.fillRect(0, 0, W, H);
+    // The top bar: the mark, the client this key is going to.
+    ctx.fillStyle = SURFACE; ctx.fillRect(0, 0, W, 64); ctx.fillStyle = LINE; ctx.fillRect(0, 64, W, 2);
+    badge(28, 14, 36);
+    ctx.fillStyle = BRIGHT; ctx.font = `600 30px ${UI}`; ctx.textBaseline = 'middle'; ctx.fillText('EzKey', 76, 33);
+    ctx.fillStyle = MUTED; ctx.font = `500 22px ${UI}`; ctx.textAlign = 'right'; ctx.fillText('Client 04', W - 28, 33); ctx.textAlign = 'left';
+    // The card.
+    const cx = 172, cy = 110, cw = 680, ch = 440;
+    ctx.fillStyle = SURFACE; round(cx, cy, cw, ch, 14); ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = BRIGHT; ctx.font = `600 38px ${UI}`; ctx.fillText('Add an API key', cx + 40, cy + 58);
+    const field = (label: string, y: number, value: string, focus: boolean, mono: boolean, caret: boolean) => {
+      ctx.fillStyle = MUTED; ctx.font = `500 22px ${UI}`; ctx.fillText(label, cx + 40, y);
+      ctx.fillStyle = SURFACE2; round(cx + 40, y + 18, cw - 80, 58, 10); ctx.fill();
+      ctx.strokeStyle = focus ? AMBER : LINE; ctx.lineWidth = focus ? 3 : 2; ctx.stroke();
+      ctx.fillStyle = BODY; ctx.font = mono ? `500 28px ${MONO}` : `500 26px ${UI}`; ctx.fillText(value, cx + 60, y + 48);
+      if (caret) { const w = ctx.measureText(value).width; ctx.fillStyle = AMBER; ctx.fillRect(cx + 62 + w, y + 31, 3, 34); }
+    };
+    field('Vendor', cy + 120, 'Backup portal', false, false, false);
+    field('API key', cy + 230, st.field, !st.stored, true, st.caret);
+    // The button, pressed for a beat, and the toast once the key is in.
+    ctx.fillStyle = st.pressed ? '#c98f22' : AMBER; round(cx + 40, cy + 350, 190, 58, 10); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.font = `600 26px ${UI}`; ctx.fillText('Save key', cx + 82, cy + 380);
+    if (st.stored) {
+      ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(cx + 272, cy + 379, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0b1220'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx + 264, cy + 379); ctx.lineTo(cx + 270, cy + 386); ctx.lineTo(cx + 281, cy + 372); ctx.stroke();
+      ctx.fillStyle = BODY; ctx.font = `500 24px ${UI}`; ctx.fillText('Stored for Client 04', cx + 298, cy + 380);
+    }
+    tex.needsUpdate = true;
+  };
+  let clock = 0, since = 1, last = '';
+  g.userData.tick = (dt: number) => {
+    clock += dt; since += dt;
+    if (since < 0.1) return;
+    since = 0;
+    const st = ezkeyScreen(clock);
+    const k = `${st.field}|${st.caret}|${st.pressed}|${st.stored}`;
+    if (k !== last) { last = k; draw(st); }
+  };
+  g.userData.tick(0);
+  return g;
+}

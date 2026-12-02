@@ -88,4 +88,12 @@ describe('the server hall', () => {
     for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) expect(Math.hypot(spots[i]![0] - spots[j]![0], spots[i]![1] - spots[j]![1])).toBeGreaterThan(2.4);
     for (const [sx, sz] of STANCHIONS) expect(Math.hypot(sx - STATIONS.frame[0], sz - STATIONS.frame[1])).toBeGreaterThan(2);
   });
+  it('stands the patch frame in front of the cart, nearer the hold, where it can be seen', () => {
+    // The frame and its knot of cable is the room's best thing, and it stood furthest back, behind the
+    // cart, small and then covered by its own card when it was opened.
+    const HOLD_X = -58.24;
+    expect(Math.abs(STATIONS.frame[0] - HOLD_X)).toBeLessThan(Math.abs(STATIONS.cart[0] - HOLD_X));
+    // Its toolbox stays at its foot.
+    expect(Math.hypot(STATIONS.toolbox[0] - STATIONS.frame[0], STATIONS.toolbox[1] - STATIONS.frame[1])).toBeLessThan(1.2);
+  });
 });
